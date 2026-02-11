@@ -736,4 +736,30 @@ export namespace File {
       success: true,
     }
   }
+
+  export async function createDirectory(input: { path: string }) {
+    using _ = log.time("createDirectory", { path: input.path })
+    const dirPath = input.path
+
+    const fullPath = path.join(Instance.directory, dirPath)
+
+    // Security check
+    if (!Instance.containsPath(fullPath)) {
+      throw new Error(`Access denied: path escapes project directory`)
+    }
+
+    // Check if already exists
+    if (await fs.promises.exists(fullPath)) {
+      throw new Error(`Directory already exists: ${dirPath}`)
+    }
+
+    // Create directory recursively
+    await fs.promises.mkdir(fullPath, { recursive: true })
+    log.info("create-directory", { path: dirPath })
+
+    return {
+      path: dirPath,
+      success: true,
+    }
+  }
 }

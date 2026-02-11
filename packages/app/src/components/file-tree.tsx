@@ -3,6 +3,7 @@ import { Collapsible } from "@opencode-ai/ui/collapsible"
 import { FileIcon } from "@opencode-ai/ui/file-icon"
 import { Icon } from "@opencode-ai/ui/icon"
 import { Tooltip } from "@opencode-ai/ui/tooltip"
+import { DropdownMenu } from "@opencode-ai/ui/dropdown-menu"
 import {
   createEffect,
   createMemo,
@@ -38,6 +39,7 @@ export default function FileTree(props: {
   tooltip?: boolean
   onFileClick?: (file: FileNode) => void
   onUploadToDirectory?: (dirPath: string) => void
+  onCreateDirectory?: (dirPath: string) => void
   onDelete?: (nodePath: string, nodeType: "file" | "directory") => void
   onDownload?: (nodePath: string) => void
   onMove?: (nodePath: string, nodeType: "file" | "directory") => void
@@ -388,18 +390,42 @@ export default function FileTree(props: {
                       </Node>
                     </Wrapper>
                     <div class="flex items-center gap-1 opacity-0 group-hover/node:opacity-100 transition-opacity">
-                      <Show when={props.onUploadToDirectory}>
-                        <button
-                          data-action-button
-                          class="shrink-0 size-4 flex items-center justify-center text-icon-weak hover:text-icon-base"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            props.onUploadToDirectory?.(node.path)
-                          }}
-                          title="上传到此文件夹"
-                        >
-                          <Icon name="plus" size="small" />
-                        </button>
+                      <Show when={props.onUploadToDirectory || props.onCreateDirectory}>
+                        <DropdownMenu>
+                          <DropdownMenu.Trigger
+                            as={(props: ComponentProps<"button">) => (
+                              <button
+                                {...props}
+                                data-action-button
+                                class="shrink-0 size-4 flex items-center justify-center text-icon-weak hover:text-icon-base"
+                                title="新增"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                <Icon name="plus" size="small" />
+                              </button>
+                            )}
+                          />
+                          <DropdownMenu.Content style={{ width: "160px" }}>
+                            <Show when={props.onUploadToDirectory}>
+                              <DropdownMenu.Item
+                                onSelect={() => {
+                                  props.onUploadToDirectory?.(node.path)
+                                }}
+                              >
+                                上传文件
+                              </DropdownMenu.Item>
+                            </Show>
+                            <Show when={props.onCreateDirectory}>
+                              <DropdownMenu.Item
+                                onSelect={() => {
+                                  props.onCreateDirectory?.(node.path)
+                                }}
+                              >
+                                创建文件夹
+                              </DropdownMenu.Item>
+                            </Show>
+                          </DropdownMenu.Content>
+                        </DropdownMenu>
                       </Show>
                       <Show when={props.onMove}>
                         <button
@@ -449,6 +475,7 @@ export default function FileTree(props: {
                       tooltip={props.tooltip}
                       onFileClick={props.onFileClick}
                       onUploadToDirectory={props.onUploadToDirectory}
+                      onCreateDirectory={props.onCreateDirectory}
                       onDelete={props.onDelete}
                       onDownload={props.onDownload}
                       onMove={props.onMove}

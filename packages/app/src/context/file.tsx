@@ -860,6 +860,26 @@ export const { use: useFile, provider: FileProvider } = createSimpleContext({
 
         return response.json()
       },
+      createDirectory: async (dirPath: string) => {
+        const isNonASCII = /[^\x00-\x7F]/.test(sdk.directory)
+        const encodedDirectory = isNonASCII ? encodeURIComponent(sdk.directory) : sdk.directory
+
+        const response = await fetch(`${sdk.url}/file/directory`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-opencode-directory": encodedDirectory,
+          },
+          body: JSON.stringify({ path: dirPath }),
+        })
+
+        if (!response.ok) {
+          const error = await response.json().catch(() => ({ error: "Create directory failed" }))
+          throw new Error(error.error || "Create directory failed")
+        }
+
+        return response.json()
+      },
     }
   },
 })

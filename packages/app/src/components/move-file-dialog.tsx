@@ -90,11 +90,15 @@ export function MoveFileDialog(props: MoveFileDialogProps) {
     <Dialog
       title={`移动${props.sourceType === "directory" ? "文件夹" : "文件"}`}
       fit
-      onClose={props.onClose}
     >
       <div class="flex flex-col gap-4 pl-6 pr-2.5 pb-3 min-w-[400px]">
-        <div class="text-14-regular text-text-weak">
-          选择目标位置： <span class="text-text-strong font-medium">{props.sourcePath}</span>
+        <div class="flex items-center justify-between">
+          <div class="text-14-regular text-text-weak">
+            选择目标位置： <span class="text-text-strong font-medium">{props.sourcePath}</span>
+          </div>
+          <button onClick={props.onClose} class="text-icon-weak hover:text-icon-base">
+            <Icon name="close" size="small" />
+          </button>
         </div>
 
         {loading() ? (
@@ -109,7 +113,7 @@ export function MoveFileDialog(props: MoveFileDialogProps) {
               class={`flex items-center gap-2 px-3 py-2 hover:bg-surface-raised-base-hover cursor-pointer ${selectedPath() === "" ? "bg-surface-base-active" : ""}`}
               onClick={() => selectDir("")}
             >
-              <Icon name="home" size="small" class="text-icon-weak" />
+              <Icon name="folder" size="small" class="text-icon-weak" />
               <span class="text-14-regular text-text-strong flex-1">根目录</span>
             </div>
 
@@ -157,7 +161,6 @@ interface DirectoryItemProps {
 
 function DirectoryItem(props: DirectoryItemProps) {
   const [children, setChildren] = createSignal<FileNode[]>([])
-  const [loading, setLoading] = createSignal(false)
   const [loaded, setLoaded] = createSignal(false)
 
   const isExpanded = () => props.expandedDirs.has(props.node.path)
@@ -166,15 +169,12 @@ function DirectoryItem(props: DirectoryItemProps) {
 
   const handleToggleExpand = async () => {
     if (!isExpanded() && !loaded()) {
-      setLoading(true)
       try {
         const dirs = await props.onLoadChildren(props.node.path)
         setChildren(dirs)
         setLoaded(true)
       } catch (error) {
         console.error("加载子目录失败:", error)
-      } finally {
-        setLoading(false)
       }
     }
     props.onToggleExpand(props.node.path)

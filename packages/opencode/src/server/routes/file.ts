@@ -360,5 +360,44 @@ export const FileRoutes = lazy(() =>
         const result = await File.move({ source, destination })
         return c.json(result)
       },
+    )
+    .post(
+      "/file/directory",
+      describeRoute({
+        summary: "Create directory",
+        description: "Create a new directory in the project.",
+        operationId: "file.createDirectory",
+        responses: {
+          200: {
+            description: "Create directory result",
+            content: {
+              "application/json": {
+                schema: resolver(
+                  z.object({
+                    path: z.string(),
+                    success: z.boolean(),
+                  }),
+                ),
+              },
+            },
+          },
+        },
+      }),
+      validator(
+        "json",
+        z.object({
+          path: z.string(),
+        }),
+      ),
+      async (c) => {
+        try {
+          const { path } = c.req.valid("json")
+          const result = await File.createDirectory({ path })
+          return c.json(result)
+        } catch (error) {
+          const message = error instanceof Error ? error.message : "Failed to create directory"
+          return c.json({ error: message }, 400)
+        }
+      },
     ),
 )

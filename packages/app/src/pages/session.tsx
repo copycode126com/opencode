@@ -10,6 +10,7 @@ import {
   createSignal,
   on,
   type JSX,
+  type ComponentProps,
 } from "solid-js"
 import { createMediaQuery } from "@solid-primitives/media"
 import { createResizeObserver } from "@solid-primitives/resize-observer"
@@ -53,6 +54,7 @@ import { DialogSelectModel } from "@/components/dialog-select-model"
 import { DialogSelectMcp } from "@/components/dialog-select-mcp"
 import { DialogFork } from "@/components/dialog-fork"
 import { MoveFileDialog } from "@/components/move-file-dialog"
+import { CreateFolderDialog } from "@/components/create-folder-dialog"
 import { useCommand } from "@/context/command"
 import { useLanguage } from "@/context/language"
 import { useNavigate, useParams } from "@solidjs/router"
@@ -3569,43 +3571,85 @@ export default function Page() {
                         >
                           刷新
                         </Button>
-                        <Button
-                          variant="ghost"
-                          size="small"
-                          onClick={() => {
-                            const input = document.createElement("input")
-                            input.type = "file"
-                            input.onchange = async (e) => {
-                              const target = e.target as HTMLInputElement
-                              const selectedFile = target.files?.[0]
-                              if (!selectedFile) return
+                        <DropdownMenu>
+                          <DropdownMenu.Trigger
+                            as={(props: ComponentProps<"button">) => (
+                              <Button {...props} variant="ghost" size="small" class="text-12-regular">
+                                新增
+                              </Button>
+                            )}
+                          />
+                          <DropdownMenu.Content style={{ width: "160px" }}>
+                            <DropdownMenu.Item
+                              onSelect={() => {
+                                const input = document.createElement("input")
+                                input.type = "file"
+                                input.onchange = async (e) => {
+                                  const target = e.target as HTMLInputElement
+                                  const selectedFile = target.files?.[0]
+                                  if (!selectedFile) return
 
-                              try {
-                                await file.upload(selectedFile.name, selectedFile)
+                                  try {
+                                    await file.upload(selectedFile.name, selectedFile)
 
-                                // 刷新文件树
-                                await file.tree.list("")
-                                await file.tree.refresh("")
+                                    // 刷新文件树
+                                    await file.tree.list("")
+                                    await file.tree.refresh("")
 
-                                showToast({
-                                  title: "上传成功",
-                                  description: `文件 ${selectedFile.name} 已上传到根目录`,
-                                  variant: "success",
-                                })
-                              } catch (error) {
-                                showToast({
-                                  title: "上传失败",
-                                  description: error instanceof Error ? error.message : "未知错误",
-                                  variant: "error",
-                                })
-                              }
-                            }
-                            input.click()
-                          }}
-                          class="text-12-regular"
-                        >
-                          新增
-                        </Button>
+                                    showToast({
+                                      title: "上传成功",
+                                      description: `文件 ${selectedFile.name} 已上传到根目录`,
+                                      variant: "success",
+                                    })
+                                  } catch (error) {
+                                    showToast({
+                                      title: "上传失败",
+                                      description: error instanceof Error ? error.message : "未知错误",
+                                      variant: "error",
+                                    })
+                                  }
+                                }
+                                input.click()
+                              }}
+                            >
+                              上传文件
+                            </DropdownMenu.Item>
+                            <DropdownMenu.Item
+                              onSelect={() => {
+                                dialog.show(() => (
+                                  <CreateFolderDialog
+                                    parentPath=""
+                                    onClose={() => dialog.close()}
+                                    onConfirm={async (folderName) => {
+                                      try {
+                                        await file.createDirectory(folderName)
+
+                                        // 刷新文件树
+                                        await file.tree.list("")
+                                        await file.tree.refresh("")
+
+                                        dialog.close()
+                                        showToast({
+                                          title: "创建成功",
+                                          description: `文件夹 ${folderName} 已创建`,
+                                          variant: "success",
+                                        })
+                                      } catch (error) {
+                                        showToast({
+                                          title: "创建失败",
+                                          description: error instanceof Error ? error.message : "未知错误",
+                                          variant: "error",
+                                        })
+                                      }
+                                    }}
+                                  />
+                                ))
+                              }}
+                            >
+                              创建文件夹
+                            </DropdownMenu.Item>
+                          </DropdownMenu.Content>
+                        </DropdownMenu>
                       </div>
                       <FileTree
                         path=""
@@ -3642,6 +3686,37 @@ export default function Page() {
                             }
                           }
                           input.click()
+                        }}
+                        onCreateDirectory={(dirPath) => {
+                          dialog.show(() => (
+                            <CreateFolderDialog
+                              parentPath={dirPath}
+                              onClose={() => dialog.close()}
+                              onConfirm={async (folderName) => {
+                                try {
+                                  const fullPath = dirPath ? `${dirPath}/${folderName}` : folderName
+                                  await file.createDirectory(fullPath)
+
+                                  // 刷新文件树 - 先重新列出目录内容，然后刷新
+                                  await file.tree.list(dirPath || "")
+                                  await file.tree.refresh(dirPath || "")
+
+                                  dialog.close()
+                                  showToast({
+                                    title: "创建成功",
+                                    description: `文件夹 ${folderName} 已创建在 ${dirPath || "根目录"}`,
+                                    variant: "success",
+                                  })
+                                } catch (error) {
+                                  showToast({
+                                    title: "创建失败",
+                                    description: error instanceof Error ? error.message : "未知错误",
+                                    variant: "error",
+                                  })
+                                }
+                              }}
+                            />
+                          ))
                         }}
                         onDownload={async (nodePath) => {
                           try {
