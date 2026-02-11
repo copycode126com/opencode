@@ -580,4 +580,160 @@ export namespace File {
     log.info("search", { query, kind, results: output.length })
     return output
   }
+
+  export async function upload(input: { path: string; content: Buffer; filename?: string }) {
+    using _ = log.time("upload", { path: input.path })
+    const { path: filePath, content } = input
+    const filename = input.filename || path.basename(filePath)
+
+    const full = path.join(Instance.directory, filePath)
+
+    // TODO: Filesystem.contains is lexical only - symlinks inside the project can escape.
+    // TODO: On Windows, cross-drive paths bypass this check. Consider realpath canonicalization.
+    if (!Instance.containsPath(full)) {
+      throw new Error(`Access denied: path escapes project directory`)
+    }
+
+    // Ensure parent directory exists
+    const parentDir = path.dirname(full)
+    if (!(await fs.promises.exists(parentDir))) {
+      await fs.promises.mkdir(parentDir, { recursive: true })
+    }
+
+    // Write file
+    await fs.promises.writeFile(full, content)
+
+    log.info("upload", { path: filePath, size: content.length })
+
+    return {
+      path: filePath,
+      name: filename,
+      size: content.length,
+      success: true,
+    }
+  }
+
+  export async function deleteFile(input: { path: string }) {
+    using _ = log.time("delete", { path: input.path })
+    const { path: filePath } = input
+
+    const full = path.join(Instance.directory, filePath)
+
+    // TODO: Filesystem.contains is lexical only - symlinks inside the project can escape.
+    // TODO: On Windows, cross-drive paths bypass this check. Consider realpath canonicalization.
+    if (!Instance.containsPath(full)) {
+      throw new Error(`Access denied: path escapes project directory`)
+    }
+
+    // Check if path exists
+    if (!(await fs.promises.exists(full))) {
+      throw new Error(`Path not found: ${filePath}`)
+    }
+
+    // Check if it's a directory or file
+    const stats = await fs.promises.stat(full)
+    const isDirectory = stats.isDirectory()
+
+    if (isDirectory) {
+      // Delete directory recursively
+      await fs.promises.rm(full, { recursive: true, force: true })
+      log.info("delete-directory", { path: filePath })
+    } else {
+      // Delete file
+      await fs.promises.unlink(full)
+      log.info("delete-file", { path: filePath })
+    }
+
+    return {
+      path: filePath,
+      type: isDirectory ? "directory" : "file",
+      success: true,
+    }
+  }
+
+  export async function download(filePath: string): Promise<{ content: Buffer; filename: string } | null> {
+    using _ = log.time("download", { file: filePath })
+    const full = path.join(Instance.directory, filePath)
+
+    // TODO: Filesystem.contains is lexical only - symlinks inside the project can escape.
+    // TODO: On Windows, cross-drive paths bypass this check. Consider realpath canonicalization.
+    if (!Instance.containsPath(full)) {
+      throw new Error(`Access denied: path escapes project directory`)
+    }
+
+    // Check if file exists
+    if (!(await fs.promises.exists(full))) {
+      return null
+    }
+
+    // Check if it's a file (not directory)
+    const stats = await fs.promises.stat(full)
+    if (stats.isDirectory()) {
+      throw new Error(`Cannot download directory: ${filePath}`)
+    }
+
+    // Read file content
+    const content = await fs.promises.readFile(full)
+
+    log.info("download", { path: filePath, size: content.length })
+
+    return {
+      content,
+      filename: path.basename(filePath),
+    }
+  }
+
+  export async function move(input: { source: string; destination: string }) {
+    using _ = log.time("move", { source: input.source, destination: input.destination })
+    const { source: sourcePath, destination: destPath } = input
+
+    const sourceFull = path.join(Instance.directory, sourcePath)
+    const destFull = path.join(Instance.directory, destPath)
+
+    // TODO: Filesystem.contains is lexical only - symlinks inside the project can escape.
+    // TODO: On Windows, cross-drive paths bypass this check. Consider realpath canonicalization.
+    if (!Instance.containsPath(sourceFull)) {
+      throw new Error(`Access denied: source path escapes project directory`)
+    }
+    if (!Instance.containsPath(destFull)) {
+      throw new Error(`Access denied: destination path escapes project directory`)
+    }
+
+    // Check if source exists
+    if (!(await fs.promises.exists(sourceFull))) {
+      throw new Error(`Source not found: ${sourcePath}`)
+    }
+
+    // Check if destination's parent exists
+    const destParent = path.dirname(destFull)
+    if (!(await fs.promises.exists(destParent))) {
+      throw new Error(`Destination parent directory does not exist: ${path.dirname(destPath)}`)
+    }
+
+    // Check if destination already exists
+    if (await fs.promises.exists(destFull)) {
+      throw new Error(`Destination already exists: ${destPath}`)
+    }
+
+    // Check if source is a file or directory
+    const stats = await fs.promises.stat(sourceFull)
+    const isDirectory = stats.isDirectory()
+
+    if (isDirectory) {
+      // Move directory
+      await fs.promises.rename(sourceFull, destFull)
+      log.info("move-directory", { source: sourcePath, destination: destPath })
+    } else {
+      // Move file
+      await fs.promises.rename(sourceFull, destFull)
+      log.info("move-file", { source: sourcePath, destination: destPath })
+    }
+
+    return {
+      source: sourcePath,
+      destination: destPath,
+      type: isDirectory ? "directory" : "file",
+      success: true,
+    }
+  }
 }

@@ -723,6 +723,143 @@ export const { use: useFile, provider: FileProvider } = createSimpleContext({
       setSelectedLines,
       searchFiles: (query: string) => search(query, "false"),
       searchFilesAndDirectories: (query: string) => search(query, "true"),
+      upload: async (filePath: string, file: File | Blob) => {
+        const formData = new FormData()
+        formData.append("file", file)
+
+        const isNonASCII = /[^\x00-\x7F]/.test(sdk.directory)
+        const encodedDirectory = isNonASCII ? encodeURIComponent(sdk.directory) : sdk.directory
+
+        const response = await fetch(`${sdk.url}/file/upload?path=${encodeURIComponent(filePath)}`, {
+          method: "POST",
+          headers: {
+            "x-opencode-directory": encodedDirectory,
+          },
+          body: formData,
+        })
+
+        if (!response.ok) {
+          const error = await response.json().catch(() => ({ error: "Upload failed" }))
+          throw new Error(error.error || "Upload failed")
+        }
+
+        return response.json()
+      },
+      uploadBinary: async (filePath: string, content: ArrayBuffer) => {
+        const isNonASCII = /[^\x00-\x7F]/.test(sdk.directory)
+        const encodedDirectory = isNonASCII ? encodeURIComponent(sdk.directory) : sdk.directory
+
+        const response = await fetch(`${sdk.url}/file/upload?path=${encodeURIComponent(filePath)}`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/octet-stream",
+            "x-opencode-directory": encodedDirectory,
+          },
+          body: content,
+        })
+
+        if (!response.ok) {
+          const error = await response.json().catch(() => ({ error: "Upload failed" }))
+          throw new Error(error.error || "Upload failed")
+        }
+
+        return response.json()
+      },
+      deleteFile: async (filePath: string) => {
+        const isNonASCII = /[^\x00-\x7F]/.test(sdk.directory)
+        const encodedDirectory = isNonASCII ? encodeURIComponent(sdk.directory) : sdk.directory
+
+        const response = await fetch(`${sdk.url}/file/delete?path=${encodeURIComponent(filePath)}`, {
+          method: "DELETE",
+          headers: {
+            "x-opencode-directory": encodedDirectory,
+          },
+        })
+
+        if (!response.ok) {
+          const error = await response.json().catch(() => ({ error: "Delete failed" }))
+          throw new Error(error.error || "Delete failed")
+        }
+
+        return response.json()
+      },
+      download: async (filePath: string) => {
+        const isNonASCII = /[^\x00-\x7F]/.test(sdk.directory)
+        const encodedDirectory = isNonASCII ? encodeURIComponent(sdk.directory) : sdk.directory
+
+        const response = await fetch(`${sdk.url}/file/download?path=${encodeURIComponent(filePath)}`, {
+          method: "GET",
+          headers: {
+            "x-opencode-directory": encodedDirectory,
+          },
+        })
+
+        // 先检查响应类型和状态
+        const contentType = response.headers.get("Content-Type")
+        console.log("下载响应状态:", response.status)
+        console.log("下载响应类型:", contentType)
+
+        if (!response.ok) {
+          // 尝试读取错误信息
+          const errorText = await response.text()
+          console.error("下载失败，响应内容:", errorText)
+          throw new Error(`下载失败: ${response.status} ${response.statusText}`)
+        }
+
+        // 检查是否是 HTML（可能是错误页面）
+        if (contentType?.includes("text/html")) {
+          const html = await response.text()
+          console.error("下载返回了 HTML 页面:", html)
+          throw new Error("下载失败：服务器返回了错误页面")
+        }
+
+        // Get filename from Content-Disposition header or use path
+        const contentDisposition = response.headers.get("Content-Disposition")
+        let filename = filePath.split("/").pop() || filePath
+        if (contentDisposition) {
+          const match = contentDisposition.match(/filename="([^"]+)"/)
+          if (match) {
+            filename = decodeURIComponent(match[1])
+          }
+        }
+
+        // Get blob and create download link
+        const blob = await response.blob()
+        const url = window.URL.createObjectURL(blob)
+        const a = document.createElement("a")
+        a.href = url
+        a.download = filename
+        document.body.appendChild(a)
+        a.click()
+        document.body.removeChild(a)
+        window.URL.revokeObjectURL(url)
+
+        return {
+          success: true,
+          filename,
+          size: blob.size,
+        }
+      },
+      move: async (source: string, destination: string) => {
+        const isNonASCII = /[^\x00-\x7F]/.test(sdk.directory)
+        const encodedDirectory = isNonASCII ? encodeURIComponent(sdk.directory) : sdk.directory
+
+        const response = await fetch(`${sdk.url}/file/move`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-opencode-directory": encodedDirectory,
+          },
+          body: JSON.stringify({ source, destination }),
+        })
+
+        if (!response.ok) {
+          const error = await response.json().catch(() => ({ error: "Move failed" }))
+          throw new Error(error.error || "Move failed")
+        }
+
+        return response.json()
+      },
     }
   },
 })

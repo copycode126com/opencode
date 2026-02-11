@@ -37,6 +37,10 @@ export default function FileTree(props: {
   draggable?: boolean
   tooltip?: boolean
   onFileClick?: (file: FileNode) => void
+  onUploadToDirectory?: (dirPath: string) => void
+  onDelete?: (nodePath: string, nodeType: "file" | "directory") => void
+  onDownload?: (nodePath: string) => void
+  onMove?: (nodePath: string, nodeType: "file" | "directory") => void
 
   _filter?: Filter
   _marks?: Set<string>
@@ -367,7 +371,15 @@ export default function FileTree(props: {
                   open={expanded()}
                   onOpenChange={(open) => (open ? file.tree.expand(node.path) : file.tree.collapse(node.path))}
                 >
-                  <Collapsible.Trigger>
+                  <Collapsible.Trigger
+                    class="flex items-center gap-1 w-full group/node"
+                    onClick={(e) => {
+                      // Prevent triggering when clicking action buttons
+                      if ((e.target as HTMLElement).closest('[data-action-button]')) {
+                        e.stopPropagation()
+                      }
+                    }}
+                  >
                     <Wrapper>
                       <Node node={node}>
                         <div class="size-4 flex items-center justify-center text-icon-weak">
@@ -375,6 +387,47 @@ export default function FileTree(props: {
                         </div>
                       </Node>
                     </Wrapper>
+                    <div class="flex items-center gap-1 opacity-0 group-hover/node:opacity-100 transition-opacity">
+                      <Show when={props.onUploadToDirectory}>
+                        <button
+                          data-action-button
+                          class="shrink-0 size-4 flex items-center justify-center text-icon-weak hover:text-icon-base"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            props.onUploadToDirectory?.(node.path)
+                          }}
+                          title="上传到此文件夹"
+                        >
+                          <Icon name="plus" size="small" />
+                        </button>
+                      </Show>
+                      <Show when={props.onMove}>
+                        <button
+                          data-action-button
+                          class="shrink-0 size-4 flex items-center justify-center text-icon-weak hover:text-icon-base"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            props.onMove?.(node.path, "directory")
+                          }}
+                          title="移动此文件夹"
+                        >
+                          <Icon name="arrow-right" size="small" />
+                        </button>
+                      </Show>
+                      <Show when={props.onDelete}>
+                        <button
+                          data-action-button
+                          class="shrink-0 size-4 flex items-center justify-center text-icon-weak hover:text-icon-base"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            props.onDelete?.(node.path, "directory")
+                          }}
+                          title="删除此文件夹"
+                        >
+                          <Icon name="trash" size="small" />
+                        </button>
+                      </Show>
+                    </div>
                   </Collapsible.Trigger>
                   <Collapsible.Content class="relative pt-0.5">
                     <div
@@ -395,6 +448,10 @@ export default function FileTree(props: {
                       draggable={props.draggable}
                       tooltip={props.tooltip}
                       onFileClick={props.onFileClick}
+                      onUploadToDirectory={props.onUploadToDirectory}
+                      onDelete={props.onDelete}
+                      onDownload={props.onDownload}
+                      onMove={props.onMove}
                       _filter={filter()}
                       _marks={marks()}
                       _deeps={deeps()}
@@ -404,12 +461,55 @@ export default function FileTree(props: {
                 </Collapsible>
               </Match>
               <Match when={node.type === "file"}>
-                <Wrapper>
-                  <Node node={node} as="button" type="button" onClick={() => props.onFileClick?.(node)}>
-                    <div class="w-4 shrink-0" />
-                    <FileIcon node={node} class="text-icon-weak size-4" />
-                  </Node>
-                </Wrapper>
+                <div class="flex items-center gap-1 w-full group/node">
+                  <Wrapper>
+                    <Node node={node} as="button" type="button" onClick={() => props.onFileClick?.(node)}>
+                      <div class="w-4 shrink-0" />
+                      <FileIcon node={node} class="text-icon-weak size-4" />
+                    </Node>
+                  </Wrapper>
+                  <div class="flex items-center gap-1 opacity-0 group-hover/node:opacity-100 transition-opacity">
+                    <Show when={props.onDownload}>
+                      <button
+                        data-action-button
+                        class="shrink-0 size-4 flex items-center justify-center text-icon-weak hover:text-icon-base"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          props.onDownload?.(node.path)
+                        }}
+                        title="下载此文件"
+                      >
+                        <Icon name="download" size="small" />
+                      </button>
+                    </Show>
+                    <Show when={props.onMove}>
+                      <button
+                        data-action-button
+                        class="shrink-0 size-4 flex items-center justify-center text-icon-weak hover:text-icon-base"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          props.onMove?.(node.path, "file")
+                        }}
+                        title="移动此文件"
+                      >
+                        <Icon name="arrow-right" size="small" />
+                      </button>
+                    </Show>
+                    <Show when={props.onDelete}>
+                      <button
+                        data-action-button
+                        class="shrink-0 size-4 flex items-center justify-center text-icon-weak hover:text-icon-base"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          props.onDelete?.(node.path, "file")
+                        }}
+                        title="删除此文件"
+                      >
+                        <Icon name="trash" size="small" />
+                      </button>
+                    </Show>
+                  </div>
+                </div>
               </Match>
             </Switch>
           )

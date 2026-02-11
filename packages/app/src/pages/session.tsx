@@ -52,6 +52,7 @@ import FileTree from "@/components/file-tree"
 import { DialogSelectModel } from "@/components/dialog-select-model"
 import { DialogSelectMcp } from "@/components/dialog-select-mcp"
 import { DialogFork } from "@/components/dialog-fork"
+import { MoveFileDialog } from "@/components/move-file-dialog"
 import { useCommand } from "@/context/command"
 import { useLanguage } from "@/context/language"
 import { useNavigate, useParams } from "@solidjs/router"
@@ -3558,12 +3559,196 @@ export default function Page() {
                         </Match>
                       </Switch>
                     </Tabs.Content>
-                    <Tabs.Content value="all" class="bg-background-base px-3 py-0">
+                    <Tabs.Content value="all" class="bg-background-base px-3 py-0 flex flex-col">
+                      <div class="flex items-center justify-center gap-2 py-2">
+                        <Button
+                          variant="ghost"
+                          size="small"
+                          onClick={() => file.tree.refresh("")}
+                          class="text-12-regular"
+                        >
+                          刷新
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="small"
+                          onClick={() => {
+                            const input = document.createElement("input")
+                            input.type = "file"
+                            input.onchange = async (e) => {
+                              const target = e.target as HTMLInputElement
+                              const selectedFile = target.files?.[0]
+                              if (!selectedFile) return
+
+                              try {
+                                await file.upload(selectedFile.name, selectedFile)
+
+                                // 刷新文件树
+                                await file.tree.list("")
+                                await file.tree.refresh("")
+
+                                showToast({
+                                  title: "上传成功",
+                                  description: `文件 ${selectedFile.name} 已上传到根目录`,
+                                  variant: "success",
+                                })
+                              } catch (error) {
+                                showToast({
+                                  title: "上传失败",
+                                  description: error instanceof Error ? error.message : "未知错误",
+                                  variant: "error",
+                                })
+                              }
+                            }
+                            input.click()
+                          }}
+                          class="text-12-regular"
+                        >
+                          新增
+                        </Button>
+                      </div>
                       <FileTree
                         path=""
                         modified={diffFiles()}
                         kinds={kinds()}
                         onFileClick={(node) => openTab(file.tab(node.path))}
+                        onUploadToDirectory={(dirPath) => {
+                          const input = document.createElement("input")
+                          input.type = "file"
+                          input.onchange = async (e) => {
+                            const target = e.target as HTMLInputElement
+                            const selectedFile = target.files?.[0]
+                            if (!selectedFile) return
+
+                            try {
+                              const targetPath = dirPath ? `${dirPath}/${selectedFile.name}` : selectedFile.name
+                              await file.upload(targetPath, selectedFile)
+
+                              // 刷新文件树 - 先重新列出目录内容，然后刷新
+                              await file.tree.list(dirPath || "")
+                              await file.tree.refresh(dirPath || "")
+
+                              showToast({
+                                title: "上传成功",
+                                description: `文件 ${selectedFile.name} 已上传到 ${dirPath || "根目录"}`,
+                                variant: "success",
+                              })
+                            } catch (error) {
+                              showToast({
+                                title: "上传失败",
+                                description: error instanceof Error ? error.message : "未知错误",
+                                variant: "error",
+                              })
+                            }
+                          }
+                          input.click()
+                        }}
+                        onDownload={async (nodePath) => {
+                          try {
+                            const result = await file.download(nodePath)
+                            console.log("下载结果:", result)
+
+                            showToast({
+                              title: "下载成功",
+                              description: `文件 ${result.filename} 已下载`,
+                              variant: "success",
+                            })
+                          } catch (error) {
+                            showToast({
+                              title: "下载失败",
+                              description: error instanceof Error ? error.message : "未知错误",
+                              variant: "error",
+                            })
+                          }
+                        }}
+                        onMove={async (nodePath, nodeType) => {
+                          dialog.show(() => (
+                            <MoveFileDialog
+                              sourcePath={nodePath}
+                              sourceType={nodeType}
+                              onClose={() => dialog.close()}
+                              onConfirm={async (destination) => {
+                                try {
+                                  await file.move(nodePath, destination)
+                                  console.log("移动成功:", { source: nodePath, destination })
+
+                                  // 智能刷新：计算源路径和目标路径的父目录
+                                  const sourceParent = nodePath.includes("/")
+                                    ? nodePath.substring(0, nodePath.lastIndexOf("/"))
+                                    : ""
+                                  const destParent = destination.includes("/")
+                                    ? destination.substring(0, destination.lastIndexOf("/"))
+                                    : ""
+
+                                  // 刷新源父目录和目标父目录
+                                  await file.tree.list(sourceParent)
+                                  await file.tree.refresh(sourceParent)
+                                  if (destParent !== sourceParent) {
+                                    await file.tree.list(destParent)
+                                    await file.tree.refresh(destParent)
+                                  }
+
+                                  // 如果移动的是文件夹，还需要刷新根目录
+                                  if (nodeType === "directory") {
+                                    await file.tree.list("")
+                                    await file.tree.refresh("")
+                                  }
+
+                                  dialog.close()
+                                  showToast({
+                                    title: "移动成功",
+                                    description: `${nodeType === "file" ? "文件" : "文件夹"}已移动到 ${destination}`,
+                                    variant: "success",
+                                  })
+                                } catch (error) {
+                                  showToast({
+                                    title: "移动失败",
+                                    description: error instanceof Error ? error.message : "未知错误",
+                                    variant: "error",
+                                  })
+                                }
+                              }}
+                            />
+                          ))
+                        }}
+                        onDelete={async (nodePath, nodeType) => {
+                          const itemType = nodeType === "directory" ? "文件夹" : "文件"
+                          if (!confirm(`确定要删除${itemType} "${nodePath}" 吗？\n\n${nodeType === "directory" ? "注意：删除文件夹将删除其中的所有内容！" : ""}`)) {
+                            return
+                          }
+
+                          try {
+                            const result = await file.deleteFile(nodePath)
+                            console.log("删除结果:", result)
+
+                            // 智能刷新：获取父目录并刷新
+                            const parentDir = nodePath.includes("/")
+                              ? nodePath.substring(0, nodePath.lastIndexOf("/"))
+                              : ""
+
+                            // 先重新列出父目录内容，然后刷新
+                            await file.tree.list(parentDir)
+                            await file.tree.refresh(parentDir)
+
+                            // 如果删除的是文件夹，还需要刷新根目录以更新状态
+                            if (nodeType === "directory") {
+                              await file.tree.list("")
+                              await file.tree.refresh("")
+                            }
+
+                            showToast({
+                              title: "删除成功",
+                              description: `${itemType} ${nodePath} 已删除`,
+                              variant: "success",
+                            })
+                          } catch (error) {
+                            showToast({
+                              title: "删除失败",
+                              description: error instanceof Error ? error.message : "未知错误",
+                              variant: "error",
+                            })
+                          }
+                        }}
                       />
                     </Tabs.Content>
                   </Tabs>

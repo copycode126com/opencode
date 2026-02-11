@@ -193,5 +193,172 @@ export const FileRoutes = lazy(() =>
         const content = await File.status()
         return c.json(content)
       },
+    )
+    .post(
+      "/file/upload",
+      describeRoute({
+        summary: "Upload file",
+        description: "Upload a file to a specified path in the project.",
+        operationId: "file.upload",
+        responses: {
+          200: {
+            description: "Upload result",
+            content: {
+              "application/json": {
+                schema: resolver(
+                  z.object({
+                    path: z.string(),
+                    name: z.string(),
+                    size: z.number(),
+                    success: z.boolean(),
+                  }),
+                ),
+              },
+            },
+          },
+        },
+      }),
+      validator(
+        "query",
+        z.object({
+          path: z.string(),
+        }),
+      ),
+      async (c) => {
+        const path = c.req.valid("query").path
+
+        // Get file from form data or raw body
+        const contentType = c.req.header("content-type") || ""
+        let content: Buffer
+
+        if (contentType.includes("multipart/form-data")) {
+          const formData = await c.req.formData()
+          const file = formData.get("file") as File | null
+          if (!file) {
+            return c.json({ error: "No file provided" }, 400)
+          }
+          content = Buffer.from(await file.arrayBuffer())
+        } else if (contentType.includes("application/octet-stream")) {
+          const arrayBuffer = await c.req.arrayBuffer()
+          content = Buffer.from(arrayBuffer)
+        } else {
+          return c.json({ error: "Invalid content type. Use multipart/form-data or application/octet-stream" }, 400)
+        }
+
+        const result = await File.upload({ path, content })
+        return c.json(result)
+      },
+    )
+    .delete(
+      "/file/delete",
+      describeRoute({
+        summary: "Delete file or directory",
+        description: "Delete a file or directory at the specified path in the project. Directories are deleted recursively.",
+        operationId: "file.delete",
+        responses: {
+          200: {
+            description: "Delete result",
+            content: {
+              "application/json": {
+                schema: resolver(
+                  z.object({
+                    path: z.string(),
+                    type: z.enum(["file", "directory"]),
+                    success: z.boolean(),
+                  }),
+                ),
+              },
+            },
+          },
+        },
+      }),
+      validator(
+        "query",
+        z.object({
+          path: z.string(),
+        }),
+      ),
+      async (c) => {
+        const path = c.req.valid("query").path
+        const result = await File.deleteFile({ path })
+        return c.json(result)
+      },
+    )
+    .get(
+      "/file/download",
+      describeRoute({
+        summary: "Download file",
+        description: "Download a file from the project.",
+        operationId: "file.download",
+        responses: {
+          200: {
+            description: "File content",
+          },
+          404: {
+            description: "File not found",
+          },
+        },
+      }),
+      validator(
+        "query",
+        z.object({
+          path: z.string(),
+        }),
+      ),
+      async (c) => {
+        const path = c.req.valid("query").path
+        const result = await File.download(path)
+
+        if (!result) {
+          return c.json({ error: "File not found" }, 404)
+        }
+
+        // Extract filename from path
+        const filename = path.split("/").pop() || path
+
+        // Set headers for file download
+        c.header("Content-Disposition", `attachment; filename="${encodeURIComponent(filename)}"`)
+        c.header("Content-Type", "application/octet-stream")
+
+        // Convert Buffer to ArrayBuffer for Hono response
+        return c.body(new Uint8Array(result.content))
+      },
+    )
+    .post(
+      "/file/move",
+      describeRoute({
+        summary: "Move file or directory",
+        description: "Move a file or directory to a new location.",
+        operationId: "file.move",
+        responses: {
+          200: {
+            description: "Move result",
+            content: {
+              "application/json": {
+                schema: resolver(
+                  z.object({
+                    source: z.string(),
+                    destination: z.string(),
+                    type: z.enum(["file", "directory"]),
+                    success: z.boolean(),
+                  }),
+                ),
+              },
+            },
+          },
+        },
+      }),
+      validator(
+        "json",
+        z.object({
+          source: z.string(),
+          destination: z.string(),
+        }),
+      ),
+      async (c) => {
+        const { source, destination } = c.req.valid("json")
+        const result = await File.move({ source, destination })
+        return c.json(result)
+      },
     ),
 )

@@ -267,7 +267,7 @@ export function SessionHeader() {
         {(mount) => (
           <Portal mount={mount()}>
             <div class="flex items-center gap-3">
-              <Show when={projectDirectory()}>
+              <Show when={false}>
                 <Show
                   when={canOpen()}
                   fallback={
@@ -337,8 +337,8 @@ export function SessionHeader() {
                   </div>
                 </Show>
               </Show>
-              <StatusPopover />
-              <Show when={showShare()}>
+              {/* <StatusPopover /> */}
+              <Show when={false}>
                 <div class="flex items-center">
                   <Popover
                     title={language.t("session.share.popover.title")}
@@ -433,7 +433,7 @@ export function SessionHeader() {
                   </Show>
                 </div>
               </Show>
-              <div class="hidden md:flex items-center gap-3 ml-2 shrink-0">
+              {/* <div class="hidden md:flex items-center gap-3 ml-2 shrink-0">
                 <TooltipKeybind
                   title={language.t("command.terminal.toggle")}
                   keybind={command.keybind("terminal.toggle")}
@@ -465,7 +465,7 @@ export function SessionHeader() {
                     </div>
                   </Button>
                 </TooltipKeybind>
-              </div>
+              </div> */}
               <div class="hidden md:block shrink-0">
                 <TooltipKeybind title={language.t("command.review.toggle")} keybind={command.keybind("review.toggle")}>
                   <Button

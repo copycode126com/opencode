@@ -26,7 +26,7 @@ export const dict = {
   "theme.scheme.dark": "深色",
 
   "command.sidebar.toggle": "切换侧边栏",
-  "command.project.open": "打开项目",
+  "command.project.open": "打开项目111",
   "command.provider.connect": "连接提供商",
   "command.server.switch": "切换服务器",
   "command.settings.open": "打开设置",
@@ -411,8 +411,8 @@ export const dict = {
   "notification.session.error.title": "会话错误",
   "notification.session.error.fallbackDescription": "发生错误",
 
-  "home.recentProjects": "最近项目",
-  "home.empty.title": "没有最近项目",
+  "home.recentProjects": "最近项目111",
+  "home.empty.title": "没有最近项目222",
   "home.empty.description": "通过打开本地项目开始使用",
 
   "session.tab.session": "会话",
@@ -444,7 +444,7 @@ export const dict = {
   "session.header.search.placeholder": "搜索 {{project}}",
   "session.header.searchFiles": "搜索文件",
 
-  "status.popover.trigger": "状态",
+  "status.popover.trigger": "状态11",
   "status.popover.ariaLabel": "服务器配置",
   "status.popover.tab.servers": "服务器",
   "status.popover.tab.mcp": "MCP",
