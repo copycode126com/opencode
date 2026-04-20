@@ -8,6 +8,7 @@ import { createSdkForServer } from "@/utils/server"
 import { useLanguage } from "./language"
 import { usePlatform } from "./platform"
 import { useServer } from "./server"
+import { useAuth } from "@/others"
 
 const abortError = z.object({
   name: z.literal("AbortError"),
@@ -19,6 +20,7 @@ export const { use: useGlobalSDK, provider: GlobalSDKProvider } = createSimpleCo
     const language = useLanguage()
     const server = useServer()
     const platform = usePlatform()
+    const auth = useAuth()
     const abort = new AbortController()
 
     const eventFetch = (() => {
@@ -39,6 +41,7 @@ export const { use: useGlobalSDK, provider: GlobalSDKProvider } = createSimpleCo
       signal: abort.signal,
       fetch: eventFetch,
       server: currentServer.http,
+      authToken: auth.token,
     })
     const emitter = createGlobalEmitter<{
       [key: string]: Event
@@ -226,6 +229,7 @@ export const { use: useGlobalSDK, provider: GlobalSDKProvider } = createSimpleCo
       server: server.current.http,
       fetch: platform.fetch,
       throwOnError: true,
+      authToken: auth.token,
     })
 
     return {
@@ -242,6 +246,7 @@ export const { use: useGlobalSDK, provider: GlobalSDKProvider } = createSimpleCo
         return createSdkForServer({
           server: s.http,
           fetch: platform.fetch,
+          authToken: auth.token,
           ...opts,
         })
       },

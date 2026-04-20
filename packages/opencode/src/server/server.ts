@@ -19,6 +19,7 @@ import { lazy } from "@/util/lazy"
 import { errorHandler } from "./middleware"
 import { InstanceRoutes } from "./instance"
 import { initProjectors } from "./projectors"
+import { registerOthersRoutes } from "@/others"
 
 // @ts-ignore This global is needed to prevent ai-sdk from logging warnings to stdout https://github.com/vercel/ai/blob/2dc67e0ef538307f21368db32d5a12345d98831b/packages/ai/src/logger/log-warnings.ts#L85
 globalThis.AI_SDK_LOG_WARNINGS = false
@@ -45,7 +46,7 @@ export namespace Server {
   export const Default = lazy(() => create({}).app)
 
   export function ControlPlaneRoutes(upgrade: UpgradeWebSocket, app = new Hono(), opts?: { cors?: string[] }): Hono {
-    return app
+    app
       .onError(errorHandler(log))
       .use((c, next) => {
         // Allow CORS preflight requests to succeed without auth.
@@ -232,7 +233,11 @@ export namespace Server {
           return c.json(true)
         },
       )
-      .use(WorkspaceRouterMiddleware(upgrade))
+
+    // 注册 Others 模块路由（包含认证中间件），在 WorkspaceRouterMiddleware 之前
+    registerOthersRoutes(app)
+
+    return app.use(WorkspaceRouterMiddleware(upgrade))
   }
 
   function create(opts: { cors?: string[] }) {
